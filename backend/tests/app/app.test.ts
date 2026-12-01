@@ -109,11 +109,21 @@ describe('central error handler', () => {
 
 describe('env config', () => {
   it('applies defaults and parses CORS origins', () => {
-    const env = loadEnv({ CORS_ORIGINS: 'http://a.test, http://b.test' });
-    expect(env).toEqual({ NODE_ENV: 'development', PORT: 3000, CORS_ORIGINS: ['http://a.test', 'http://b.test'] });
+    const env = loadEnv({
+      CORS_ORIGINS: 'http://a.test, http://b.test',
+      DATABASE_URL: 'postgresql://user:password@localhost:5432/taskflow_test',
+      JWT_SECRET: 'a-long-test-secret-with-at-least-32-characters',
+    });
+    expect(env).toEqual({
+      NODE_ENV: 'development',
+      PORT: 3000,
+      CORS_ORIGINS: ['http://a.test', 'http://b.test'],
+      DATABASE_URL: 'postgresql://user:password@localhost:5432/taskflow_test',
+      JWT_SECRET: 'a-long-test-secret-with-at-least-32-characters',
+    });
   });
 
   it('fails fast on invalid configuration', () => {
-    expect(() => loadEnv({ PORT: 'not-a-port' })).toThrow(/Invalid environment configuration/);
+    expect(() => loadEnv({ PORT: 'not-a-port', DATABASE_URL: 'postgresql://user:password@localhost:5432/taskflow_test', JWT_SECRET: 'a-long-test-secret-with-at-least-32-characters' })).toThrow(/Invalid environment configuration/);
   });
 });
