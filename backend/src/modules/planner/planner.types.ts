@@ -59,6 +59,7 @@ export const REASON_CODES = [
   'EXCEEDS_PLANNING_HORIZON',
   'TASK_COMPLETED',
   'TASK_CANCELLED',
+  'PARENT_TASK_HAS_SUBTASKS',
 ] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 

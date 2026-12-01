@@ -240,10 +240,30 @@ function buildPlan(input: NormalizedPlannerInput): PlannerResult {
   const warnings: PlanWarning[] = [];
 
   // 1. Filter.
+  // A task that has subtasks in this input is a container: its work is
+  // represented by its subtasks, so its own estimate is not scheduled
+  // (otherwise the same work would be counted twice).
+  const parentIds = new Set(
+    input.tasks
+      .filter((t) => t.parentTaskId !== null && t.parentTaskId !== t.id)
+      .map((t) => t.parentTaskId as string),
+  );
   const excludedTasks: ExcludedTask[] = [];
   const openTasks: PlannerTask[] = [];
   for (const task of input.tasks) {
-    if (task.status === 'DONE' || task.status === 'CANCELLED') {
+    if (task.status !== 'DONE' && task.status !== 'CANCELLED' && parentIds.has(task.id)) {
+      excludedTasks.push({
+        taskId: task.id,
+        status: task.status,
+        reasons: [
+          {
+            code: 'PARENT_TASK_HAS_SUBTASKS',
+            message:
+              'Has subtasks in this plan; its work is scheduled through its subtasks so its estimated minutes are not counted twice. Its deadline was not changed.',
+          },
+        ],
+      });
+    } else if (task.status === 'DONE' || task.status === 'CANCELLED') {
       excludedTasks.push({
         taskId: task.id,
         status: task.status,

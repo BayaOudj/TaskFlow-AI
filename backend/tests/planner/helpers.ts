@@ -28,7 +28,7 @@ export function input(overrides: Partial<PlannerInput> = {}): PlannerInput {
   };
 }
 
-const ms = (iso: string): number => Date.parse(iso);
+const ms = (value: string | Date): number => new Date(value).getTime();
 
 /**
  * Checks every hard guarantee of the engine against a result:
@@ -85,7 +85,8 @@ export function expectValidPlan(plan: PlannerResult, source: PlannerInput): void
   const outputs = [...plan.scheduledTasks, ...plan.unschedulableTasks];
   for (const src of source.tasks) {
     const matches = outputs.filter((o) => o.taskId === src.id);
-    if (src.status === 'DONE' || src.status === 'CANCELLED') {
+    const isParentOfAnother = source.tasks.some((t) => t.parentTaskId === src.id && t.id !== src.id);
+    if (src.status === 'DONE' || src.status === 'CANCELLED' || isParentOfAnother) {
       expect(matches).toHaveLength(0);
       expect(plan.excludedTasks.map((e) => e.taskId)).toContain(src.id);
     } else {

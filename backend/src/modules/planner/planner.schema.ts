@@ -11,10 +11,16 @@ const MINUTES_PER_DAY = 24 * 60;
  * Timestamps must carry an explicit offset (`Z` or `+03:00`). Naive local
  * timestamps such as `2026-12-01T09:00:00` are rejected because their
  * meaning depends on the server's time zone.
+ *
+ * JavaScript `Date` objects are also accepted, because Prisma returns
+ * `DateTime` columns as `Date`. A `Date` is an absolute instant, so no time
+ * zone ambiguity exists. Invalid dates are rejected.
  */
-const instantSchema = z.iso
-  .datetime({ offset: true, message: 'Must be an ISO-8601 timestamp with a time zone offset (e.g. 2026-12-01T09:00:00Z)' })
-  .transform((value) => Date.parse(value));
+const INSTANT_MESSAGE =
+  'Must be a valid Date or an ISO-8601 timestamp with a time zone offset (e.g. 2026-12-01T09:00:00Z)';
+const instantSchema = z
+  .union([z.date(), z.iso.datetime({ offset: true })], { error: INSTANT_MESSAGE })
+  .transform((value) => (typeof value === 'string' ? Date.parse(value) : value.getTime()));
 
 const hhmmSchema = z
   .string()

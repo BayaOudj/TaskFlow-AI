@@ -40,3 +40,12 @@ This is a heuristic. It is **not** globally optimal.
 6. Place the tasks back-to-back in the earliest free minutes. Tasks may split across days but never interleave. A task that cannot fully fit in the horizon is `unschedulable` and consumes no time.
 
 Deadlines are never modified. They are echoed unchanged, normalised to UTC.
+
+## MVP data compatibility
+
+- **Enums:** the approved values (`TODO / IN_PROGRESS / DONE`, `LOW / MEDIUM / HIGH`) are all accepted. `CANCELLED` and `URGENT` are optional planner-internal extras that no other module has to use.
+- **Prisma rows:** `deadline`, `now` and existing-work times may be `Date` objects or ISO strings with an offset. Extra columns (`userId`, `description`) are ignored.
+- **Required settings:** `now`, `timeZone`, `dailyAvailableMinutes` (from `User`) and `tasks`. Everything else has a default: `workdayStartTime 09:00`, every day a working day, `horizonDays 30`, `atRiskBufferMinutes 60`, and no existing work.
+- **`timeZone`** has no default and no column in the MVP `User` model. The caller has to supply it, for example from the client's `Intl` time zone. This is pending a PM decision.
+- **Parent tasks:** a task that has subtasks in the same input is not scheduled itself (`PARENT_TASK_HAS_SUBTASKS`). Its subtasks carry the work, so minutes are never counted twice. A parent's deadline is not pushed down onto its subtasks.
+- **IN_PROGRESS:** the MVP has no remaining-time field, so the full `estimatedMinutes` is scheduled. This overestimates rather than inventing remaining-time data.
