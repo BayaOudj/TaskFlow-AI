@@ -1,0 +1,21 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// The shared MVP currently depends only on these user fields. BE-004 consumes
+// dailyAvailableMinutes through its adapter without coupling to Prisma.
+model User {
+  id                    String   @id @default(cuid())
+  name                  String
+  email                 String   @unique
+  passwordHash          String
+  // Kept at 480 until the team resolves the BE-006 240-vs-480 contract.
+  dailyAvailableMinutes Int      @default(480)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
