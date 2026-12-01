@@ -1,0 +1,42 @@
+# Planner scheduling engine (BE-004)
+
+A pure, deterministic TypeScript service with no database, HTTP, clock or LLM dependencies.
+
+```ts
+import { generateSchedule } from './modules/planner/index.js';
+const plan = generateSchedule(input); // throws PlannerValidationError (400) on bad input
+```
+
+## Input (validated with Zod: `planner.schema.ts`)
+
+| Field | Notes |
+|---|---|
+| `now` | ISO-8601 **with offset**. Injected by the caller; the engine never reads the clock. |
+| `timeZone` | IANA zone (e.g. `Asia/Riyadh`). Working days are computed in this zone. |
+| `dailyAvailableMinutes` | Cap on **all** work per local day, including existing planned work. |
+| `workdayStartTime` | `HH:mm`, default `09:00`. Window = `[start, start + dailyAvailableMinutes)`. Must end by midnight. |
+| `workingDays` | 0=Sun … 6=Sat, default every day. |
+| `horizonDays` | Default 30, max 366. |
+| `atRiskBufferMinutes` | Default 60. On-time tasks with less slack are reported as `AT_RISK`. |
+| `tasks[]` | `id, parentTaskId?, title?, status (TODO/IN_PROGRESS/DONE/CANCELLED), priority (LOW/MEDIUM/HIGH/URGENT), estimatedMinutes (remaining, integer > 0), deadline?` |
+| `existingPlannedWork[]` | `{ start, end, taskId?, label? }`: fixed busy time that the engine never overlaps. |
+
+## Output (`PlannerResult` in `planner.types.ts`)
+
+`orderedTaskIds`, `scheduledTasks[]` (proposedStart/End, slots, riskStatus, slackMinutes, reasons),
+`unschedulableTasks[]`, `excludedTasks[]`, `deadlineConflicts`, `dailyLoad[]`, and a `summary`
+(`totalRequiredMinutes`, `availableWorkingMinutes`, `capacityShortfallMinutes`, counts).
+All timestamps are UTC ISO strings. Every decision carries a `ReasonCode` and a human-readable message.
+
+## Algorithm: EDF + priority tie-break + priority-aware deferral
+
+This is a heuristic. It is **not** globally optimal.
+
+1. Exclude `DONE`/`CANCELLED`.
+2. Build per-day working windows in the user's zone, starting at `now` (rounded up to the minute). Existing work is subtracted and counted against the daily cap.
+3. Sort tasks that have a deadline: deadline ↑, priority ↓, id ↑ (deterministic).
+4. Append the tasks in that order. If an appended task would be late, try deferring accepted tasks of **strictly lower** priority (lowest first, then longest). Commit the deferral only if it rescues the task, then put back any deferral that turned out unnecessary. Otherwise defer the late task itself. Tasks already past their deadline are deferred immediately. This is a priority-aware Moore–Hodgson variant.
+5. Final order: on-time set (EDF), then deferred (EDF, late but as early as possible), then no-deadline tasks (priority ↓, id ↑).
+6. Place the tasks back-to-back in the earliest free minutes. Tasks may split across days but never interleave. A task that cannot fully fit in the horizon is `unschedulable` and consumes no time.
+
+Deadlines are never modified. They are echoed unchanged, normalised to UTC.
